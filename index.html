@@ -1,0 +1,920 @@
+import { useState, useEffect, useRef } from "react";
+
+const N = "#0B1F4B";
+const G = "#C9A227";
+const fmtRp = (n) => "Rp " + Number(n).toLocaleString("id-ID");
+const fmtDur = (m) => Math.floor(m/60) + "j " + (m%60) + "m";
+
+const CITIES = [
+  {code:"CGK",name:"Jakarta",ap:"Soekarno-Hatta"},
+  {code:"DPS",name:"Bali",ap:"Ngurah Rai"},
+  {code:"SUB",name:"Surabaya",ap:"Juanda"},
+  {code:"UPG",name:"Makassar",ap:"Hasanuddin"},
+  {code:"MDC",name:"Manado",ap:"Sam Ratulangi"},
+  {code:"BPN",name:"Balikpapan",ap:"Sultan Aji Muhammad"},
+  {code:"LOP",name:"Lombok",ap:"Zainuddin Abdul Madjid"},
+  {code:"PLM",name:"Palembang",ap:"Sultan Mahmud Badaruddin"},
+];
+
+const FLIGHTS = [
+  {id:"WA-101",dep:"05:45",arr:"07:05",dur:80,direct:true,price:500000,seats:42},
+  {id:"WA-205",dep:"08:30",arr:"09:55",dur:85,direct:true,price:500000,seats:28},
+  {id:"WA-307",dep:"11:00",arr:"13:10",dur:130,direct:false,price:500000,seats:63},
+  {id:"WA-415",dep:"14:30",arr:"15:50",dur:80,direct:true,price:500000,seats:15},
+  {id:"WA-520",dep:"18:15",arr:"19:35",dur:80,direct:true,price:500000,seats:9},
+  {id:"WA-618",dep:"21:30",arr:"23:15",dur:105,direct:false,price:500000,seats:37},
+];
+
+const CLASSES = [
+  {id:"ekonomi",label:"Ekonomi",emoji:"🪑",extra:0,color:"#3B6FBE",badge:"Paling Populer",
+   perks:["Bagasi 20kg","Snack ringan","Kursi standar 28in","Hiburan layar sentuh"]},
+  {id:"premium",label:"Premium Ekonomi",emoji:"⭐",extra:250000,color:"#6B48C8",badge:"Value Terbaik",
+   perks:["Bagasi 30kg","Makanan lengkap gratis","Kursi lega 34in","Wi-Fi gratis","Prioritas boarding"]},
+  {id:"bisnis",label:"Bisnis",emoji:"💼",extra:700000,color:"#B8860B",badge:"Pilihan Eksekutif",
+   perks:["Bagasi 40kg","Fine dining a la carte","Kursi full-flat 60in","Lounge akses","Check-in prioritas","Minuman premium"]},
+  {id:"first",label:"First Class",emoji:"👑",extra:1500000,color:"#9B2226",badge:"Ultimate Luxury",
+   perks:["Bagasi unlimited","Chef private dining","Suite pribadi + kasur","Lounge premium","Penjemputan khusus","Champagne & spa kit"]},
+];
+
+const MEALS = [
+  {id:"none",label:"Tidak Pesan",emoji:"🚫",price:0,desc:"Saya membawa makanan sendiri"},
+  {id:"nasi",label:"Nasi Goreng Spesial",emoji:"🍳",price:75000,desc:"Nasi goreng kampung ayam & telur"},
+  {id:"pasta",label:"Pasta Carbonara",emoji:"🍝",price:95000,desc:"Pasta Italia saus krim dan bacon"},
+  {id:"soto",label:"Soto Ayam Lamongan",emoji:"🍲",price:70000,desc:"Soto khas Jawa Timur pelengkap lengkap"},
+  {id:"steak",label:"Beef Tenderloin",emoji:"🥩",price:145000,desc:"Steak premium kentang panggang & salad"},
+  {id:"vegan",label:"Buddha Bowl Vegan",emoji:"🥗",price:85000,desc:"Quinoa, sayuran organik, hummus"},
+];
+
+const BLOCKED = ["2A","2B","5C","7D","7E","8A","10B","11F","12D","14A","15C","16E","3F","4B","9D","18A","19C","20F"];
+const COLS = ["A","B","C","","D","E","F"];
+
+// ── Logo ──────────────────────────────────────────────────────
+function Logo({size=36}) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 80 80" fill="none">
+      <polygon points="10,60 28,20 38,45 28,45" fill="white" opacity="0.9"/>
+      <polygon points="28,20 46,60 38,45 28,45" fill="white" opacity="0.9"/>
+      <path d="M38,30 Q60,10 72,22 Q55,28 38,45 Z" fill="url(#wg)"/>
+      <defs>
+        <linearGradient id="wg" x1="38" y1="30" x2="72" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#C9A227"/>
+          <stop offset="100%" stopColor="#F5E6A3"/>
+        </linearGradient>
+      </defs>
+    </svg>
+  );
+}
+
+// ── Navbar ────────────────────────────────────────────────────
+function Navbar() {
+  return (
+    <div style={{position:"sticky",top:0,zIndex:99,background:"rgba(11,31,75,0.97)",backdropFilter:"blur(12px)",height:62,display:"flex",alignItems:"center",justifyContent:"space-between",padding:"0 28px",borderBottom:"1px solid rgba(201,162,39,0.25)"}}>
+      <div style={{display:"flex",alignItems:"center",gap:10}}>
+        <Logo size={32}/>
+        <span style={{color:"white",fontWeight:900,fontSize:19,letterSpacing:4}}>WITA</span>
+      </div>
+      <div style={{display:"flex",gap:24}}>
+        {["Beranda","Destinasi","Promo","Bantuan"].map(l => (
+          <span key={l} style={{color:"rgba(255,255,255,0.55)",fontSize:12,fontWeight:600,letterSpacing:1,cursor:"pointer"}}>{l}</span>
+        ))}
+      </div>
+      <div style={{display:"flex",gap:10}}>
+        <button style={{padding:"7px 18px",border:"1.5px solid rgba(201,162,39,0.5)",borderRadius:6,background:"transparent",color:"#E8C94A",fontSize:11,fontWeight:700,cursor:"pointer"}}>Masuk</button>
+        <button style={{padding:"7px 18px",border:"none",borderRadius:6,background:"linear-gradient(135deg,#C9A227,#E8C94A)",color:N,fontSize:11,fontWeight:800,cursor:"pointer"}}>Daftar</button>
+      </div>
+    </div>
+  );
+}
+
+// ── StepBar ───────────────────────────────────────────────────
+const STEPS = ["Cari","Jadwal","Kelas","Makanan","Kursi","Bayar"];
+function StepBar({cur}) {
+  return (
+    <div style={{background:"white",borderBottom:"1px solid #e2e8f0",padding:"12px 0",overflowX:"auto"}}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"center",minWidth:520,padding:"0 16px"}}>
+        {STEPS.map((s,i) => {
+          const idx = i+1;
+          const done = idx < cur;
+          const active = idx === cur;
+          return (
+            <div key={s} style={{display:"flex",alignItems:"center"}}>
+              <div style={{display:"flex",alignItems:"center",gap:6}}>
+                <div style={{width:26,height:26,borderRadius:"50%",background:done?"#10b981":active?N:"#e2e8f0",color:done||active?"white":"#94a3b8",display:"flex",alignItems:"center",justifyContent:"center",fontSize:10,fontWeight:800}}>
+                  {done ? "✓" : idx}
+                </div>
+                <span style={{fontSize:11,fontWeight:active?700:500,color:done?"#10b981":active?N:"#94a3b8",whiteSpace:"nowrap"}}>{s}</span>
+              </div>
+              {i < STEPS.length-1 && (
+                <div style={{width:28,height:2,background:done?"#10b981":"#e2e8f0",margin:"0 6px"}}/>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ── CityPicker ────────────────────────────────────────────────
+function CityPicker({value,onChange,open,setOpen,label,icon}) {
+  return (
+    <div style={{flex:1,position:"relative"}}>
+      <div style={{fontSize:10,fontWeight:700,letterSpacing:1.5,color:"#94a3b8",textTransform:"uppercase",marginBottom:6}}>{label}</div>
+      <div onClick={() => setOpen(!open)} style={{border:"1.5px solid "+(open?N:"#e2e8f0"),borderRadius:12,padding:"13px 15px",background:open?"white":"#f8fafc",cursor:"pointer",display:"flex",alignItems:"center",gap:10}}>
+        <span style={{fontSize:18}}>{icon}</span>
+        <div>
+          <div style={{fontSize:22,fontWeight:900,color:N,lineHeight:1}}>{value.code}</div>
+          <div style={{fontSize:11,color:"#94a3b8",marginTop:2}}>{value.name} · {value.ap}</div>
+        </div>
+      </div>
+      {open && (
+        <div style={{position:"absolute",top:"calc(100% + 6px)",left:0,right:0,zIndex:30,background:"white",borderRadius:12,boxShadow:"0 20px 60px rgba(11,31,75,0.18)",border:"1.5px solid #e2e8f0",overflow:"hidden"}}>
+          {CITIES.map(c => (
+            <div key={c.code} onClick={() => {onChange(c); setOpen(false);}} style={{padding:"11px 16px",cursor:"pointer",display:"flex",alignItems:"center",gap:12,background:value.code===c.code?"#f0f4ff":"white",borderBottom:"1px solid #f1f5f9"}}>
+              <span style={{fontSize:16,fontWeight:900,color:N,width:38}}>{c.code}</span>
+              <div>
+                <div style={{fontSize:13,fontWeight:700,color:N}}>{c.name}</div>
+                <div style={{fontSize:11,color:"#94a3b8"}}>{c.ap}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── PAGE 1: Search ────────────────────────────────────────────
+function PageSearch({onNext}) {
+  const d = new Date(); d.setDate(d.getDate()+3);
+  const [from, setFrom] = useState(CITIES[0]);
+  const [to, setTo] = useState(CITIES[1]);
+  const [date, setDate] = useState(d.toISOString().split("T")[0]);
+  const [pax, setPax] = useState(1);
+  const [trip, setTrip] = useState("pp");
+  const [fo, setFo] = useState(false);
+  const [to2, setTo2] = useState(false);
+
+  const swap = () => { const t=from; setFrom(to); setTo(t); };
+
+  return (
+    <div style={{minHeight:"100vh",background:"linear-gradient(155deg,#060f2a,#0e1e50,#0d2e70)",position:"relative",overflow:"hidden"}}>
+      <div style={{position:"absolute",inset:0,opacity:0.05,backgroundImage:"linear-gradient(rgba(255,255,255,1) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,1) 1px,transparent 1px)",backgroundSize:"52px 52px"}}/>
+      <div style={{position:"relative",zIndex:2,padding:"56px 20px 44px",textAlign:"center"}}>
+        <div style={{display:"inline-flex",alignItems:"center",gap:8,background:"rgba(201,162,39,0.12)",border:"1px solid rgba(201,162,39,0.3)",borderRadius:100,padding:"6px 18px",marginBottom:24}}>
+          <span style={{color:"#E8C94A",fontSize:10,fontWeight:700,letterSpacing:2,textTransform:"uppercase"}}>✦ Maskapai Kebanggaan Nusantara</span>
+        </div>
+        <h1 style={{fontFamily:"Georgia,serif",fontSize:"clamp(28px,5vw,60px)",color:"white",lineHeight:1.1,marginBottom:12}}>
+          Terbang Lebih Tinggi<br/>
+          <em style={{color:"#E8C94A"}}>Bersama WITA Airways</em>
+        </h1>
+        <p style={{color:"rgba(255,255,255,0.55)",fontSize:14,marginBottom:40,lineHeight:1.8}}>
+          Pesan tiket pesawat mudah, cepat, dan harga terbaik
+        </p>
+
+        <div style={{background:"white",borderRadius:22,boxShadow:"0 30px 80px rgba(6,15,42,0.45)",padding:"28px 24px",maxWidth:860,margin:"0 auto",textAlign:"left"}}>
+          {/* tabs */}
+          <div style={{display:"flex",gap:4,marginBottom:24,background:"#f8fafc",borderRadius:10,padding:4}}>
+            {[["pp","⇄ Pulang Pergi"],["ow","→ Sekali Jalan"],["mc","⊕ Multi-Kota"]].map(([v,l]) => (
+              <button key={v} onClick={() => setTrip(v)} style={{flex:1,padding:"9px 0",border:"none",borderRadius:8,fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit",background:trip===v?"white":"transparent",color:trip===v?N:"#94a3b8",boxShadow:trip===v?"0 2px 10px rgba(11,31,75,0.1)":"none"}}>
+                {l}
+              </button>
+            ))}
+          </div>
+
+          {/* from/to */}
+          <div style={{display:"flex",alignItems:"flex-end",gap:8,marginBottom:14}}>
+            <CityPicker value={from} onChange={setFrom} open={fo} setOpen={setFo} label="Dari" icon="🛫"/>
+            <button onClick={swap} style={{width:42,height:42,borderRadius:"50%",border:"2px solid #e2e8f0",background:"white",cursor:"pointer",fontSize:16,color:"#1e3a8a",flexShrink:0,marginBottom:2}}>
+              ⇄
+            </button>
+            <CityPicker value={to} onChange={setTo} open={to2} setOpen={setTo2} label="Ke" icon="🛬"/>
+          </div>
+
+          {/* date + pax */}
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:12,marginBottom:20}}>
+            <div>
+              <div style={{fontSize:10,fontWeight:700,letterSpacing:1.5,color:"#94a3b8",textTransform:"uppercase",marginBottom:6}}>Tanggal Pergi</div>
+              <div style={{border:"1.5px solid #e2e8f0",borderRadius:12,padding:"13px 14px",background:"#f8fafc",display:"flex",alignItems:"center",gap:8}}>
+                <span>📅</span>
+                <input type="date" value={date} onChange={e => setDate(e.target.value)} style={{border:"none",outline:"none",background:"transparent",fontFamily:"inherit",fontSize:13,fontWeight:700,color:N,flex:1}}/>
+              </div>
+            </div>
+            <div style={{opacity:trip==="ow"?0.4:1,pointerEvents:trip==="ow"?"none":"auto"}}>
+              <div style={{fontSize:10,fontWeight:700,letterSpacing:1.5,color:"#94a3b8",textTransform:"uppercase",marginBottom:6}}>Tanggal Pulang</div>
+              <div style={{border:"1.5px solid #e2e8f0",borderRadius:12,padding:"13px 14px",background:"#f8fafc",display:"flex",alignItems:"center",gap:8}}>
+                <span>📅</span>
+                <input type="date" style={{border:"none",outline:"none",background:"transparent",fontFamily:"inherit",fontSize:13,fontWeight:700,color:N,flex:1}}/>
+              </div>
+            </div>
+            <div>
+              <div style={{fontSize:10,fontWeight:700,letterSpacing:1.5,color:"#94a3b8",textTransform:"uppercase",marginBottom:6}}>Penumpang</div>
+              <div style={{border:"1.5px solid #e2e8f0",borderRadius:12,padding:"11px 14px",background:"#f8fafc",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+                <div>
+                  <div style={{fontSize:20,fontWeight:900,color:N}}>{pax}</div>
+                  <div style={{fontSize:10,color:"#94a3b8"}}>Penumpang</div>
+                </div>
+                <div style={{display:"flex",gap:8,alignItems:"center"}}>
+                  <button onClick={() => setPax(Math.max(1,pax-1))} style={{width:28,height:28,borderRadius:"50%",border:"1.5px solid #e2e8f0",background:"white",cursor:"pointer",fontSize:16,fontWeight:700,color:N,display:"flex",alignItems:"center",justifyContent:"center"}}>−</button>
+                  <button onClick={() => setPax(Math.min(9,pax+1))} style={{width:28,height:28,borderRadius:"50%",border:"1.5px solid #e2e8f0",background:"white",cursor:"pointer",fontSize:16,fontWeight:700,color:N,display:"flex",alignItems:"center",justifyContent:"center"}}>+</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <button onClick={() => { if(from.code!==to.code) onNext({from,to,date,pax}); }} style={{width:"100%",padding:17,borderRadius:14,border:"none",background:"linear-gradient(135deg,#0B1F4B,#1e3a8a)",color:"white",fontFamily:"inherit",fontSize:14,fontWeight:800,letterSpacing:2,textTransform:"uppercase",cursor:"pointer",boxShadow:"0 8px 30px rgba(11,31,75,0.35)"}}>
+            ✈ &nbsp; Cari Penerbangan Sekarang
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── PAGE 2: Flights ───────────────────────────────────────────
+function PageFlights({search,onNext}) {
+  const [sel, setSel] = useState(null);
+  const ref = useRef(null);
+
+  const pick = (f) => {
+    setSel(f);
+    setTimeout(() => ref.current && ref.current.scrollIntoView({behavior:"smooth",block:"start"}), 80);
+  };
+
+  return (
+    <div style={{background:"#f5f7fc",minHeight:"100vh"}}>
+      <div style={{background:"linear-gradient(135deg,#0B1F4B,#1e3a8a)",padding:"22px 24px"}}>
+        <div style={{display:"flex",alignItems:"center",gap:14,marginBottom:10}}>
+          <span style={{fontSize:30,fontWeight:900,color:"white"}}>{search.from.code}</span>
+          <span style={{color:G,fontSize:20}}>✈</span>
+          <span style={{fontSize:30,fontWeight:900,color:"white"}}>{search.to.code}</span>
+        </div>
+        <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+          {[
+            "📅 "+new Date(search.date).toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"}),
+            "👤 "+search.pax+" Penumpang",
+            search.from.name+" → "+search.to.name
+          ].map(t => (
+            <span key={t} style={{background:"rgba(255,255,255,0.1)",border:"1px solid rgba(255,255,255,0.15)",borderRadius:100,padding:"4px 12px",fontSize:11,color:"rgba(255,255,255,0.85)",fontWeight:600}}>{t}</span>
+          ))}
+        </div>
+      </div>
+
+      <div style={{maxWidth:820,margin:"0 auto",padding:"22px 16px"}}>
+        <p style={{fontSize:13,color:"#64748b",marginBottom:16,fontWeight:600}}>
+          {FLIGHTS.length} penerbangan tersedia — <strong style={{color:N}}>pilih jadwal yang cocok</strong>
+        </p>
+
+        {FLIGHTS.map(f => {
+          const isSel = sel && sel.id===f.id;
+          return (
+            <div key={f.id} onClick={() => pick(f)} style={{background:"white",borderRadius:16,border:"2px solid "+(isSel?N:"#e2e8f0"),padding:"18px 20px",marginBottom:12,cursor:"pointer",boxShadow:isSel?"0 8px 28px rgba(11,31,75,0.14)":"0 2px 8px rgba(11,31,75,0.05)",transform:isSel?"translateY(-2px)":"none",transition:"all .25s",display:"grid",gridTemplateColumns:"72px 1fr auto",gap:16,alignItems:"center"}}>
+              <div style={{textAlign:"center"}}>
+                <div style={{width:44,height:44,borderRadius:10,background:"linear-gradient(135deg,#0B1F4B,#1e3a8a)",display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 5px"}}>
+                  <Logo size={26}/>
+                </div>
+                <div style={{fontSize:9,color:"#94a3b8",fontWeight:700}}>WITA</div>
+                <div style={{fontSize:10,fontWeight:800,color:"#64748b",background:"#f0f4ff",borderRadius:4,padding:"1px 5px",marginTop:3}}>{f.id}</div>
+              </div>
+              <div>
+                <div style={{display:"flex",alignItems:"center",gap:16}}>
+                  <div style={{textAlign:"center"}}>
+                    <div style={{fontSize:24,fontWeight:900,color:N,lineHeight:1}}>{f.dep}</div>
+                    <div style={{fontSize:11,color:"#94a3b8",fontWeight:600,marginTop:2}}>{search.from.code}</div>
+                  </div>
+                  <div style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:4}}>
+                    <div style={{fontSize:11,color:"#94a3b8",fontWeight:600}}>{fmtDur(f.dur)}</div>
+                    <div style={{width:"100%",height:2,background:"#e2e8f0",position:"relative",display:"flex",alignItems:"center",justifyContent:"center"}}>
+                      <span style={{background:"white",padding:"0 5px",fontSize:13,color:"#1e3a8a",position:"relative",zIndex:1}}>✈</span>
+                    </div>
+                    <div style={{fontSize:10,fontWeight:700,color:f.direct?"#10b981":G}}>{f.direct?"✓ Langsung":"1 Transit"}</div>
+                  </div>
+                  <div style={{textAlign:"center"}}>
+                    <div style={{fontSize:24,fontWeight:900,color:N,lineHeight:1}}>{f.arr}</div>
+                    <div style={{fontSize:11,color:"#94a3b8",fontWeight:600,marginTop:2}}>{search.to.code}</div>
+                  </div>
+                </div>
+                {f.seats < 15 && <div style={{marginTop:8,fontSize:11,fontWeight:700,color:"#ef4444"}}>⚠ Sisa {f.seats} kursi!</div>}
+              </div>
+              <div style={{textAlign:"right"}}>
+                <div style={{fontSize:11,color:"#94a3b8",marginBottom:2}}>mulai dari</div>
+                <div style={{fontSize:20,fontWeight:900,color:N}}>{fmtRp(f.price)}</div>
+                <div style={{fontSize:10,color:"#94a3b8",marginTop:2}}>/ orang</div>
+                <div style={{marginTop:8,padding:"7px 16px",borderRadius:8,background:isSel?N:"#f0f4ff",color:isSel?"white":N,fontSize:11,fontWeight:700}}>
+                  {isSel?"✓ Dipilih":"Pilih"}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+
+        {sel && (
+          <div ref={ref} style={{background:"linear-gradient(135deg,#0B1F4B,#1e3a8a)",borderRadius:16,padding:"20px 22px",marginTop:8,display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:12}}>
+            <div>
+              <div style={{color:"rgba(255,255,255,0.6)",fontSize:11,marginBottom:3}}>Penerbangan dipilih</div>
+              <div style={{color:"white",fontSize:16,fontWeight:900}}>{sel.id} · {sel.dep} → {sel.arr}</div>
+              <div style={{color:"#E8C94A",fontSize:20,fontWeight:900,marginTop:3}}>{fmtRp(sel.price)}<span style={{fontSize:11,fontWeight:400,color:"rgba(255,255,255,0.5)"}}> / orang</span></div>
+            </div>
+            <button onClick={() => onNext(sel)} style={{padding:"13px 28px",border:"none",borderRadius:12,background:"linear-gradient(135deg,#C9A227,#E8C94A)",color:N,fontFamily:"inherit",fontSize:13,fontWeight:800,letterSpacing:1,cursor:"pointer"}}>
+              Lanjut Pilih Kelas →
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── PAGE 3: Class ─────────────────────────────────────────────
+function PageClass({flight,search,onNext}) {
+  const [sel, setSel] = useState(null);
+
+  return (
+    <div style={{background:"#f5f7fc",minHeight:"100vh"}}>
+      <div style={{background:"linear-gradient(135deg,#0B1F4B,#1e3a8a)",padding:"20px 24px",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+        <div>
+          <div style={{color:"rgba(255,255,255,0.6)",fontSize:11}}>Penerbangan {flight.id}</div>
+          <div style={{color:"white",fontSize:17,fontWeight:800}}>{search.from.code} → {search.to.code} · {flight.dep} – {flight.arr}</div>
+        </div>
+        <div style={{color:"#E8C94A",fontSize:18,fontWeight:900}}>{fmtRp(flight.price)}<span style={{fontSize:10,color:"rgba(255,255,255,0.5)",fontWeight:400}}>/org</span></div>
+      </div>
+
+      <div style={{maxWidth:900,margin:"0 auto",padding:"28px 16px"}}>
+        <h2 style={{fontSize:20,fontWeight:900,color:N,marginBottom:4}}>Pilih Kelas Penerbangan</h2>
+        <p style={{color:"#64748b",fontSize:13,marginBottom:26}}>Harga tambahan ditambahkan ke harga dasar <strong>{fmtRp(flight.price)}</strong></p>
+
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))",gap:14,marginBottom:24}}>
+          {CLASSES.map(cls => {
+            const isSel = sel && sel.id===cls.id;
+            return (
+              <div key={cls.id} onClick={() => setSel(cls)} style={{borderRadius:18,overflow:"hidden",cursor:"pointer",border:"2.5px solid "+(isSel?cls.color:"#e2e8f0"),boxShadow:isSel?"0 12px 36px "+cls.color+"40":"0 2px 8px rgba(11,31,75,0.06)",transform:isSel?"translateY(-4px)":"none",transition:"all .25s",background:"white"}}>
+                <div style={{background:"linear-gradient(135deg,"+cls.color+","+cls.color+"bb)",padding:"16px 18px 13px"}}>
+                  <div style={{fontSize:30,marginBottom:7}}>{cls.emoji}</div>
+                  <div style={{fontSize:15,fontWeight:900,color:"white"}}>{cls.label}</div>
+                  <div style={{display:"inline-block",background:"rgba(255,255,255,0.2)",borderRadius:100,padding:"2px 10px",fontSize:9,fontWeight:700,color:"white",letterSpacing:1,marginTop:5,textTransform:"uppercase"}}>{cls.badge}</div>
+                </div>
+                <div style={{padding:"14px 16px 16px"}}>
+                  <ul style={{margin:0,padding:0,listStyle:"none"}}>
+                    {cls.perks.map(p => (
+                      <li key={p} style={{fontSize:11,color:"#475569",padding:"3px 0",display:"flex",alignItems:"flex-start",gap:6,borderBottom:"1px dashed #f1f5f9"}}>
+                        <span style={{color:"#10b981",fontWeight:800,flexShrink:0}}>✓</span>{p}
+                      </li>
+                    ))}
+                  </ul>
+                  <div style={{marginTop:12}}>
+                    {cls.extra > 0
+                      ? <div style={{fontSize:11,color:"#94a3b8"}}>+<span style={{color:cls.color,fontWeight:800}}>{fmtRp(cls.extra)}</span></div>
+                      : <div style={{fontSize:11,color:"#10b981",fontWeight:700}}>Sudah termasuk harga dasar</div>
+                    }
+                    <div style={{fontSize:18,fontWeight:900,color:N,marginTop:3}}>{fmtRp(flight.price+cls.extra)}</div>
+                    <div style={{fontSize:10,color:"#94a3b8"}}>per orang</div>
+                  </div>
+                  {isSel && <div style={{marginTop:10,textAlign:"center",background:cls.color,color:"white",borderRadius:7,padding:"7px",fontSize:11,fontWeight:800}}>✓ Terpilih</div>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {sel && (
+          <div style={{background:"white",borderRadius:14,padding:"18px 22px",border:"2px solid #e2e8f0",display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:12,boxShadow:"0 4px 18px rgba(11,31,75,0.07)"}}>
+            <div>
+              <div style={{fontSize:12,color:"#64748b"}}>Kelas dipilih · {sel.label}</div>
+              <div style={{fontSize:20,fontWeight:900,color:N}}>{fmtRp((flight.price+sel.extra)*search.pax)}<span style={{fontSize:12,fontWeight:500,color:"#94a3b8"}}> ({search.pax} penumpang)</span></div>
+            </div>
+            <button onClick={() => onNext(sel)} style={{padding:"13px 28px",border:"none",borderRadius:12,background:sel.id==="ekonomi"?"linear-gradient(135deg,#0B1F4B,#1e3a8a)":"linear-gradient(135deg,#C9A227,#E8C94A)",color:sel.id==="ekonomi"?"white":N,fontFamily:"inherit",fontSize:13,fontWeight:800,letterSpacing:1,cursor:"pointer"}}>
+              {sel.id==="ekonomi" ? "Lanjut Pilih Kursi →" : "Lanjut Pesan Makanan →"}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── PAGE 4: Meal ──────────────────────────────────────────────
+function PageMeal({search,cls,onNext}) {
+  const [meals, setMeals] = useState(() => Array(search.pax).fill(MEALS[0]));
+
+  const setMeal = (i, m) => {
+    const copy = meals.slice();
+    copy[i] = m;
+    setMeals(copy);
+  };
+
+  const total = meals.reduce((a,m) => a+m.price, 0);
+
+  return (
+    <div style={{background:"#f5f7fc",minHeight:"100vh"}}>
+      <div style={{background:"linear-gradient(135deg,#0B1F4B,#1e3a8a)",padding:"20px 24px"}}>
+        <div style={{color:"rgba(255,255,255,0.6)",fontSize:11}}>{cls.emoji} {cls.label}</div>
+        <div style={{color:"white",fontSize:18,fontWeight:800}}>Pilih Menu Makanan</div>
+        <div style={{color:"rgba(255,255,255,0.6)",fontSize:12,marginTop:3}}>Santapan premium di 36.000 kaki</div>
+      </div>
+
+      <div style={{maxWidth:820,margin:"0 auto",padding:"26px 16px"}}>
+        {Array.from({length:search.pax},(_,pi) => (
+          <div key={pi} style={{marginBottom:26}}>
+            <h3 style={{fontSize:14,fontWeight:800,color:N,marginBottom:12}}>👤 Penumpang {pi+1}</h3>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(220px,1fr))",gap:10}}>
+              {MEALS.map(m => {
+                const isSel = meals[pi].id===m.id;
+                return (
+                  <div key={m.id} onClick={() => setMeal(pi,m)} style={{border:"2px solid "+(isSel?"#1e3a8a":"#e2e8f0"),borderRadius:13,padding:"13px 15px",cursor:"pointer",background:isSel?"#f0f4ff":"white",boxShadow:isSel?"0 5px 18px rgba(11,31,75,0.1)":"none",transition:"all .2s"}}>
+                    <div style={{fontSize:26,marginBottom:7}}>{m.emoji}</div>
+                    <div style={{fontSize:12,fontWeight:800,color:N,marginBottom:3}}>{m.label}</div>
+                    <div style={{fontSize:11,color:"#64748b",lineHeight:1.6,marginBottom:8}}>{m.desc}</div>
+                    <div style={{fontSize:14,fontWeight:800,color:m.price>0?N:"#10b981"}}>{m.price>0?"+"+fmtRp(m.price):"Gratis"}</div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+
+        <div style={{background:"white",borderRadius:14,padding:"18px 22px",border:"2px solid #e2e8f0",display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:12}}>
+          <div>
+            <div style={{fontSize:12,color:"#64748b"}}>Total biaya makanan</div>
+            <div style={{fontSize:20,fontWeight:900,color:N}}>{fmtRp(total)}</div>
+          </div>
+          <button onClick={() => onNext(meals)} style={{padding:"13px 28px",border:"none",borderRadius:12,background:"linear-gradient(135deg,#C9A227,#E8C94A)",color:N,fontFamily:"inherit",fontSize:13,fontWeight:800,cursor:"pointer"}}>
+            Lanjut Pilih Kursi →
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── PAGE 5: Seats ─────────────────────────────────────────────
+function PageSeats({search,onNext}) {
+  const [sel, setSel] = useState([]);
+
+  const toggle = (code) => {
+    if(BLOCKED.includes(code)) return;
+    if(sel.includes(code)) {
+      setSel(sel.filter(s => s!==code));
+    } else if(sel.length < search.pax) {
+      setSel([...sel, code]);
+    }
+  };
+
+  const color = (code) => {
+    if(BLOCKED.includes(code)) return {bg:"#e2e8f0",c:"#b0b8c1",cur:"not-allowed"};
+    if(sel.includes(code)) return {bg:N,c:"white",cur:"pointer"};
+    const row = parseInt(code);
+    if(row<=3) return {bg:"#fef9e7",c:"#C9A227",cur:"pointer"};
+    return {bg:"#f0f4ff",c:"#1e3a8a",cur:"pointer"};
+  };
+
+  return (
+    <div style={{background:"#f5f7fc",minHeight:"100vh"}}>
+      <div style={{background:"linear-gradient(135deg,#0B1F4B,#1e3a8a)",padding:"20px 24px"}}>
+        <div style={{color:"rgba(255,255,255,0.6)",fontSize:11}}>Pilih {search.pax} kursi</div>
+        <div style={{color:"white",fontSize:18,fontWeight:800}}>Denah Kursi Pesawat</div>
+      </div>
+
+      <div style={{maxWidth:660,margin:"0 auto",padding:"24px 16px"}}>
+        <div style={{display:"flex",gap:14,marginBottom:18,flexWrap:"wrap"}}>
+          {[["#f0f4ff","#1e3a8a","Tersedia"],["#0B1F4B","white","Dipilih"],["#e2e8f0","#b0b8c1","Terisi"],["#fef9e7","#C9A227","Exit Row"]].map(([bg,c,l]) => (
+            <div key={l} style={{display:"flex",alignItems:"center",gap:6}}>
+              <div style={{width:20,height:20,borderRadius:4,background:bg,border:"1.5px solid "+c,display:"flex",alignItems:"center",justifyContent:"center",fontSize:8,color:c,fontWeight:800}}>A</div>
+              <span style={{fontSize:11,color:"#64748b"}}>{l}</span>
+            </div>
+          ))}
+        </div>
+
+        <div style={{background:"white",borderRadius:18,padding:"20px 16px",boxShadow:"0 4px 18px rgba(11,31,75,0.08)",border:"2px solid #e2e8f0"}}>
+          <div style={{textAlign:"center",fontSize:36,marginBottom:14,color:"#94a3b8"}}>✈</div>
+          <div style={{display:"grid",gridTemplateColumns:"24px repeat(7,1fr) 24px",gap:3,marginBottom:6}}>
+            <div/>
+            {COLS.map((c,i) => (
+              <div key={i} style={{textAlign:"center",fontSize:9,fontWeight:800,color:"#94a3b8"}}>{c}</div>
+            ))}
+            <div/>
+          </div>
+          {Array.from({length:20},(_,ri) => {
+            const row = ri+1;
+            return (
+              <div key={row} style={{display:"grid",gridTemplateColumns:"24px repeat(7,1fr) 24px",gap:3,marginBottom:4}}>
+                <div style={{display:"flex",alignItems:"center",justifyContent:"center",fontSize:9,color:"#94a3b8",fontWeight:700}}>{row}</div>
+                {COLS.map((c,ci) => {
+                  if(c==="") return <div key={ci}/>;
+                  const code = row+c;
+                  const st = color(code);
+                  return (
+                    <div key={ci} onClick={() => toggle(code)} style={{height:26,borderRadius:5,background:st.bg,color:st.c,display:"flex",alignItems:"center",justifyContent:"center",fontSize:9,fontWeight:800,cursor:st.cur,border:"1.5px solid "+(sel.includes(code)?N:st.bg==="#e2e8f0"?"#cbd5e1":"#c7d2fe"),transition:"all .15s"}}>
+                      {c}
+                    </div>
+                  );
+                })}
+                <div style={{display:"flex",alignItems:"center",justifyContent:"center",fontSize:9,color:"#94a3b8",fontWeight:700}}>{row}</div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div style={{marginTop:18,background:"white",borderRadius:13,padding:"16px 20px",border:"2px solid #e2e8f0",display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:12}}>
+          <div>
+            <div style={{fontSize:12,color:"#64748b"}}>Kursi dipilih {sel.length}/{search.pax}</div>
+            <div style={{fontSize:15,fontWeight:800,color:N}}>{sel.length>0?sel.join(", "):"Belum ada"}</div>
+          </div>
+          <button onClick={() => sel.length===search.pax && onNext(sel)} style={{padding:"12px 26px",border:"none",borderRadius:11,background:sel.length===search.pax?"linear-gradient(135deg,#0B1F4B,#1e3a8a)":"#e2e8f0",color:sel.length===search.pax?"white":"#94a3b8",fontFamily:"inherit",fontSize:13,fontWeight:800,cursor:sel.length===search.pax?"pointer":"not-allowed"}}>
+            Lanjut ke Pembayaran →
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── PAGE 6: Payment ───────────────────────────────────────────
+function PagePayment({booking,onNext}) {
+  const [method, setMethod] = useState(null);
+  const [cardNum, setCardNum] = useState("");
+  const [cardName, setCardName] = useState("");
+  const [cardExp, setCardExp] = useState("");
+  const [cardCvv, setCvv] = useState("");
+  const [bank, setBank] = useState(null);
+  const [ew, setEw] = useState(null);
+
+  const fmtCard = (v) => v.replace(/\D/g,"").slice(0,16).replace(/(.{4})/g,"$1 ").trim();
+  const fmtExp = (v) => { const d=v.replace(/\D/g,""); return d.length>2?d.slice(0,2)+"/"+d.slice(2,4):d; };
+
+  const ok = () => {
+    if(!method) return false;
+    if(method==="visa") return cardNum.replace(/\s/g,"").length===16 && cardName && cardExp && cardCvv;
+    if(method==="transfer") return !!bank;
+    if(method==="ewallet") return !!ew;
+    return true;
+  };
+
+  const METHODS = [
+    {id:"visa",emoji:"💳",label:"VISA / Mastercard",desc:"Kartu kredit & debit"},
+    {id:"qris",emoji:"📷",label:"QRIS",desc:"Scan QR dari app apapun"},
+    {id:"ewallet",emoji:"📱",label:"E-Wallet",desc:"GoPay, OVO, DANA, ShopeePay"},
+    {id:"transfer",emoji:"🏦",label:"Transfer Bank",desc:"BCA, BNI, Mandiri, BRI"},
+  ];
+
+  return (
+    <div style={{background:"#f5f7fc",minHeight:"100vh"}}>
+      <div style={{background:"linear-gradient(135deg,#0B1F4B,#1e3a8a)",padding:"20px 24px"}}>
+        <div style={{color:"white",fontSize:18,fontWeight:800}}>Pembayaran</div>
+        <div style={{color:"rgba(255,255,255,0.6)",fontSize:12,marginTop:2}}>🔒 Enkripsi SSL 256-bit</div>
+      </div>
+
+      <div style={{maxWidth:900,margin:"0 auto",padding:"24px 16px",display:"grid",gridTemplateColumns:"1fr 300px",gap:20}}>
+        <div>
+          <div style={{background:"white",borderRadius:15,padding:"20px",marginBottom:16,boxShadow:"0 2px 8px rgba(11,31,75,0.06)"}}>
+            <div style={{fontSize:14,fontWeight:800,color:N,marginBottom:14}}>Pilih Metode Pembayaran</div>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+              {METHODS.map(pm => (
+                <div key={pm.id} onClick={() => setMethod(pm.id)} style={{border:"2px solid "+(method===pm.id?N:"#e2e8f0"),borderRadius:12,padding:"14px 13px",cursor:"pointer",background:method===pm.id?"#f0f4ff":"#f8fafc",transition:"all .2s"}}>
+                  <div style={{fontSize:26,marginBottom:7}}>{pm.emoji}</div>
+                  <div style={{fontSize:12,fontWeight:800,color:N}}>{pm.label}</div>
+                  <div style={{fontSize:10,color:"#64748b",marginTop:2}}>{pm.desc}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {method==="visa" && (
+            <div style={{background:"white",borderRadius:15,padding:"20px",boxShadow:"0 2px 8px rgba(11,31,75,0.06)"}}>
+              <div style={{background:"linear-gradient(135deg,#0B1F4B,#1e3a8a)",borderRadius:13,padding:"20px",marginBottom:18,position:"relative",overflow:"hidden"}}>
+                <div style={{position:"absolute",top:-25,right:-25,width:140,height:140,borderRadius:"50%",background:"rgba(201,162,39,0.1)"}}/>
+                <div style={{fontSize:22,marginBottom:12}}>▪️</div>
+                <div style={{color:"white",fontSize:18,fontWeight:700,letterSpacing:4,fontFamily:"monospace",marginBottom:12}}>{cardNum||"•••• •••• •••• ••••"}</div>
+                <div style={{display:"flex",justifyContent:"space-between"}}>
+                  <div style={{color:"rgba(255,255,255,0.6)",fontSize:10,textTransform:"uppercase",letterSpacing:1}}>{cardName||"NAMA PEMEGANG"}</div>
+                  <div style={{color:"rgba(255,255,255,0.6)",fontSize:10}}>{cardExp||"MM/YY"}</div>
+                </div>
+              </div>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+                <div style={{gridColumn:"1/-1"}}>
+                  <div style={{fontSize:10,fontWeight:700,letterSpacing:1.5,color:"#94a3b8",textTransform:"uppercase",marginBottom:5}}>Nomor Kartu</div>
+                  <input value={cardNum} onChange={e => setCardNum(fmtCard(e.target.value))} placeholder="1234 5678 9012 3456" maxLength={19} style={{width:"100%",padding:"11px 13px",border:"1.5px solid #e2e8f0",borderRadius:9,fontFamily:"monospace",fontSize:14,fontWeight:600,color:N,background:"#f8fafc",outline:"none"}}/>
+                </div>
+                <div style={{gridColumn:"1/-1"}}>
+                  <div style={{fontSize:10,fontWeight:700,letterSpacing:1.5,color:"#94a3b8",textTransform:"uppercase",marginBottom:5}}>Nama Pemegang</div>
+                  <input value={cardName} onChange={e => setCardName(e.target.value.toUpperCase())} placeholder="Sesuai kartu" style={{width:"100%",padding:"11px 13px",border:"1.5px solid #e2e8f0",borderRadius:9,fontFamily:"inherit",fontSize:13,fontWeight:700,color:N,background:"#f8fafc",outline:"none"}}/>
+                </div>
+                <div>
+                  <div style={{fontSize:10,fontWeight:700,letterSpacing:1.5,color:"#94a3b8",textTransform:"uppercase",marginBottom:5}}>Berlaku Sampai</div>
+                  <input value={cardExp} onChange={e => setCardExp(fmtExp(e.target.value))} placeholder="MM/YY" maxLength={5} style={{width:"100%",padding:"11px 13px",border:"1.5px solid #e2e8f0",borderRadius:9,fontFamily:"monospace",fontSize:14,fontWeight:700,color:N,background:"#f8fafc",outline:"none"}}/>
+                </div>
+                <div>
+                  <div style={{fontSize:10,fontWeight:700,letterSpacing:1.5,color:"#94a3b8",textTransform:"uppercase",marginBottom:5}}>CVV</div>
+                  <input value={cardCvv} onChange={e => setCvv(e.target.value.replace(/\D/g,"").slice(0,3))} type="password" placeholder="•••" style={{width:"100%",padding:"11px 13px",border:"1.5px solid #e2e8f0",borderRadius:9,fontFamily:"monospace",fontSize:14,fontWeight:700,color:N,background:"#f8fafc",outline:"none"}}/>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {method==="qris" && (
+            <div style={{background:"white",borderRadius:15,padding:"28px",textAlign:"center",boxShadow:"0 2px 8px rgba(11,31,75,0.06)"}}>
+              <div style={{fontSize:13,color:"#64748b",marginBottom:16}}>Scan QR Code ini</div>
+              <div style={{width:170,height:170,margin:"0 auto",background:"white",border:"3px solid #e2e8f0",borderRadius:13,display:"flex",alignItems:"center",justifyContent:"center",fontSize:56,boxShadow:"0 4px 18px rgba(0,0,0,0.08)"}}>📷</div>
+              <div style={{marginTop:12,fontSize:12,color:"#94a3b8"}}>QR berlaku 15 menit</div>
+            </div>
+          )}
+
+          {method==="ewallet" && (
+            <div style={{background:"white",borderRadius:15,padding:"20px",boxShadow:"0 2px 8px rgba(11,31,75,0.06)"}}>
+              <div style={{fontSize:13,fontWeight:700,color:N,marginBottom:12}}>Pilih E-Wallet</div>
+              <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+                {[["GoPay","🟢"],["OVO","🟣"],["DANA","🔵"],["ShopeePay","🟠"]].map(([name,emoji]) => (
+                  <button key={name} onClick={() => setEw(name)} style={{padding:"11px 18px",border:"2px solid "+(ew===name?N:"#e2e8f0"),borderRadius:11,background:ew===name?"#f0f4ff":"white",cursor:"pointer",display:"flex",alignItems:"center",gap:7,fontFamily:"inherit"}}>
+                    <span style={{fontSize:18}}>{emoji}</span>
+                    <span style={{fontSize:12,fontWeight:700,color:N}}>{name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {method==="transfer" && (
+            <div style={{background:"white",borderRadius:15,padding:"20px",boxShadow:"0 2px 8px rgba(11,31,75,0.06)"}}>
+              <div style={{fontSize:13,fontWeight:700,color:N,marginBottom:12}}>Pilih Bank</div>
+              {[["BCA","Virtual Account"],["BNI","Virtual Account"],["Mandiri","Bill Payment"],["BRI","Virtual Account"]].map(([name,type]) => (
+                <div key={name} onClick={() => setBank(name)} style={{display:"flex",alignItems:"center",gap:13,padding:"13px 16px",border:"2px solid "+(bank===name?N:"#e2e8f0"),borderRadius:11,marginBottom:9,cursor:"pointer",background:bank===name?"#f0f4ff":"white",transition:"all .2s"}}>
+                  <div style={{width:44,height:32,borderRadius:7,background:"#f0f4ff",border:"1px solid #e2e8f0",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16}}>🏦</div>
+                  <div>
+                    <div style={{fontSize:13,fontWeight:700,color:N}}>Bank {name}</div>
+                    <div style={{fontSize:11,color:"#94a3b8"}}>{type}</div>
+                  </div>
+                  <div style={{marginLeft:"auto",fontSize:11,color:"#10b981",fontWeight:700}}>Gratis</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Summary */}
+        <div style={{background:"white",borderRadius:15,boxShadow:"0 4px 18px rgba(11,31,75,0.08)",overflow:"hidden",height:"fit-content",position:"sticky",top:76}}>
+          <div style={{background:"linear-gradient(135deg,#0B1F4B,#132257)",padding:"15px 18px"}}>
+            <div style={{color:"white",fontSize:13,fontWeight:800}}>📋 Ringkasan</div>
+          </div>
+          <div style={{padding:"16px 18px"}}>
+            {[
+              ["Rute",booking.search.from.code+" → "+booking.search.to.code],
+              ["Penerbangan",booking.flight.id],
+              ["Jadwal",booking.flight.dep+" – "+booking.flight.arr],
+              ["Kelas",booking.cls.label],
+              ["Penumpang",booking.search.pax+" orang"],
+              ["Kursi",booking.seats.join(", ")],
+              ["Tiket",fmtRp(booking.flight.price*booking.search.pax)],
+              booking.cls.extra>0 ? ["Upgrade","+"+fmtRp(booking.cls.extra*booking.search.pax)] : null,
+              booking.mealTotal>0 ? ["Makanan","+"+fmtRp(booking.mealTotal)] : null,
+              ["Pajak 11%",fmtRp(Math.round(booking.subtotal*0.11))],
+            ].filter(Boolean).map(([l,v]) => (
+              <div key={l} style={{display:"flex",justifyContent:"space-between",padding:"7px 0",borderBottom:"1px dashed #f1f5f9",fontSize:12}}>
+                <span style={{color:"#64748b"}}>{l}</span>
+                <span style={{fontWeight:700,color:N}}>{v}</span>
+              </div>
+            ))}
+            <div style={{background:N,borderRadius:9,padding:"13px 14px",display:"flex",justifyContent:"space-between",alignItems:"center",marginTop:13}}>
+              <span style={{color:"rgba(255,255,255,0.7)",fontSize:11}}>Total</span>
+              <span style={{color:"#E8C94A",fontSize:20,fontWeight:900}}>{fmtRp(booking.total)}</span>
+            </div>
+            <button onClick={() => ok() && onNext()} style={{width:"100%",marginTop:13,padding:"14px",border:"none",borderRadius:11,background:ok()?"linear-gradient(135deg,#C9A227,#E8C94A)":"#e2e8f0",color:ok()?N:"#94a3b8",fontFamily:"inherit",fontSize:13,fontWeight:800,letterSpacing:1,cursor:ok()?"pointer":"not-allowed",transition:"all .3s"}}>
+              🔒 Bayar Sekarang
+            </button>
+            <div style={{textAlign:"center",marginTop:9,fontSize:10,color:"#94a3b8"}}>🔒 SSL 256-bit encrypted</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── PAGE 7: Loading ───────────────────────────────────────────
+function PageLoading({onDone}) {
+  const [prog, setProg] = useState(0);
+  const phases = ["Menghubungi bank...","Memverifikasi pembayaran...","Menerbitkan tiket...","Selesai! ✓"];
+
+  useEffect(() => {
+    const iv = setInterval(() => {
+      setProg(p => {
+        if(p >= 100) { clearInterval(iv); setTimeout(onDone, 500); return 100; }
+        return p + 2;
+      });
+    }, 100);
+    return () => clearInterval(iv);
+  }, [onDone]);
+
+  const phase = Math.min(3, Math.floor(prog/25));
+
+  return (
+    <div style={{minHeight:"100vh",background:"linear-gradient(155deg,#060f2a,#0e1e50,#0d2e70)",display:"flex",alignItems:"center",justifyContent:"center",flexDirection:"column",gap:28,position:"relative",overflow:"hidden"}}>
+      <div style={{position:"absolute",inset:0,opacity:0.05,backgroundImage:"linear-gradient(rgba(255,255,255,1) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,1) 1px,transparent 1px)",backgroundSize:"52px 52px"}}/>
+      <style>{`@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}`}</style>
+      <div style={{width:90,height:90,borderRadius:"50%",border:"3px solid rgba(201,162,39,0.3)",borderTop:"3px solid #C9A227",animation:"spin 1s linear infinite",display:"flex",alignItems:"center",justifyContent:"center",fontSize:36}}>
+        ✈
+      </div>
+      <div style={{textAlign:"center"}}>
+        <div style={{color:"white",fontSize:20,fontWeight:800,marginBottom:7}}>Memproses Pembayaran...</div>
+        <div style={{color:"#E8C94A",fontSize:13,fontWeight:600}}>{phases[phase]}</div>
+      </div>
+      <div style={{width:300}}>
+        <div style={{background:"rgba(255,255,255,0.1)",borderRadius:100,height:7,overflow:"hidden"}}>
+          <div style={{height:"100%",borderRadius:100,background:"linear-gradient(90deg,#C9A227,#E8C94A)",width:prog+"%",transition:"width .1s linear"}}/>
+        </div>
+        <div style={{display:"flex",justifyContent:"space-between",marginTop:7}}>
+          <span style={{color:"rgba(255,255,255,0.5)",fontSize:10}}>Memproses...</span>
+          <span style={{color:"#E8C94A",fontSize:10,fontWeight:700}}>{prog}%</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── PAGE 8: Success ───────────────────────────────────────────
+function PageSuccess({booking}) {
+  const [show, setShow] = useState(false);
+  const code = useRef("WA-"+Math.random().toString(36).toUpperCase().slice(2,9));
+
+  useEffect(() => { setTimeout(() => setShow(true), 100); }, []);
+
+  const depDate = new Date(booking.search.date).toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  const bags = booking.cls.id==="ekonomi"?"20kg":booking.cls.id==="premium"?"30kg":"40kg";
+
+  return (
+    <div style={{background:"#f5f7fc",minHeight:"100vh"}}>
+      <div style={{background:"linear-gradient(145deg,#0B1F4B,#132257,#0e2d70)",padding:"46px 20px",textAlign:"center",position:"relative",overflow:"hidden"}}>
+        <div style={{position:"absolute",inset:0,opacity:0.05,backgroundImage:"linear-gradient(rgba(255,255,255,1) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,1) 1px,transparent 1px)",backgroundSize:"48px 48px"}}/>
+        <div style={{width:82,height:82,borderRadius:"50%",margin:"0 auto 18px",background:"rgba(16,185,129,0.15)",border:"3px solid "+(show?"#10b981":"transparent"),display:"flex",alignItems:"center",justifyContent:"center",fontSize:36,position:"relative",zIndex:2,transition:"all .5s",transform:show?"scale(1)":"scale(0)"}}>
+          <span style={{color:"#10b981",opacity:show?1:0,transition:"all .3s .2s"}}>✓</span>
+        </div>
+        <h1 style={{fontFamily:"Georgia,serif",fontSize:"clamp(24px,4vw,40px)",color:"white",marginBottom:9,position:"relative",zIndex:2,opacity:show?1:0,transform:show?"translateY(0)":"translateY(18px)",transition:"all .6s .2s"}}>
+          Pemesanan Berhasil!
+        </h1>
+        <p style={{color:"rgba(255,255,255,0.55)",fontSize:13,position:"relative",zIndex:2,opacity:show?1:0,transition:"all .6s .3s"}}>
+          E-tiket dikirim ke email Anda. Selamat terbang!
+        </p>
+        <div style={{display:"inline-block",background:"rgba(201,162,39,0.12)",border:"1.5px solid rgba(201,162,39,0.4)",borderRadius:11,padding:"9px 24px",marginTop:16,position:"relative",zIndex:2,opacity:show?1:0,transition:"all .6s .4s"}}>
+          <div style={{color:"#E8C94A",fontSize:22,fontWeight:900,letterSpacing:4,fontFamily:"monospace"}}>{code.current}</div>
+          <div style={{fontSize:9,letterSpacing:3,color:"rgba(255,255,255,0.4)",textTransform:"uppercase",marginTop:3}}>Kode Pemesanan</div>
+        </div>
+      </div>
+
+      <div style={{maxWidth:720,margin:"-14px auto 0",padding:"0 16px 44px",opacity:show?1:0,transform:show?"translateY(0)":"translateY(24px)",transition:"all .6s .3s"}}>
+        {/* Ticket */}
+        <div style={{background:"white",borderRadius:18,boxShadow:"0 28px 72px rgba(11,31,75,0.15)",overflow:"hidden"}}>
+          <div style={{background:"linear-gradient(135deg,#0B1F4B,#1e3a8a)",padding:"22px 28px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+            <div style={{display:"flex",alignItems:"center",gap:11}}>
+              <Logo size={30}/>
+              <div>
+                <div style={{color:"white",fontWeight:900,fontSize:16,letterSpacing:2}}>WITA AIRWAYS</div>
+                <div style={{background:"rgba(201,162,39,0.25)",border:"1px solid rgba(201,162,39,0.4)",borderRadius:6,padding:"2px 9px",fontSize:9,color:"#E8C94A",fontWeight:700,display:"inline-block",marginTop:4}}>{booking.cls.label.toUpperCase()}</div>
+              </div>
+            </div>
+            <div style={{textAlign:"right"}}>
+              <div style={{color:"#E8C94A",fontSize:20,fontWeight:900,fontFamily:"monospace"}}>{booking.flight.id}</div>
+              <div style={{color:"rgba(255,255,255,0.5)",fontSize:11,marginTop:3}}>{depDate}</div>
+            </div>
+          </div>
+
+          {/* route */}
+          <div style={{padding:"26px 28px",display:"flex",alignItems:"center",justifyContent:"space-between",gap:14}}>
+            <div style={{textAlign:"center"}}>
+              <div style={{fontSize:48,fontWeight:900,color:N,lineHeight:1,letterSpacing:-2}}>{booking.search.from.code}</div>
+              <div style={{fontSize:12,color:"#64748b",fontWeight:600,marginTop:3}}>{booking.search.from.name}</div>
+              <div style={{fontSize:22,fontWeight:900,color:N,marginTop:7}}>{booking.flight.dep}</div>
+            </div>
+            <div style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:5}}>
+              <div style={{fontSize:11,fontWeight:700,color:"#94a3b8"}}>{fmtDur(booking.flight.dur)}</div>
+              <div style={{width:"100%",height:2,background:"#e2e8f0",position:"relative",display:"flex",alignItems:"center",justifyContent:"center"}}>
+                <span style={{background:"white",padding:"0 7px",fontSize:17,color:"#1e3a8a",position:"relative",zIndex:1}}>✈</span>
+              </div>
+              <div style={{fontSize:10,fontWeight:700,color:booking.flight.direct?"#10b981":G}}>{booking.flight.direct?"✓ Langsung":"1 Transit"}</div>
+            </div>
+            <div style={{textAlign:"center"}}>
+              <div style={{fontSize:48,fontWeight:900,color:N,lineHeight:1,letterSpacing:-2}}>{booking.search.to.code}</div>
+              <div style={{fontSize:12,color:"#64748b",fontWeight:600,marginTop:3}}>{booking.search.to.name}</div>
+              <div style={{fontSize:22,fontWeight:900,color:N,marginTop:7}}>{booking.flight.arr}</div>
+            </div>
+          </div>
+
+          {/* divider */}
+          <div style={{display:"flex",alignItems:"center",margin:"0 -2px"}}>
+            <div style={{width:22,height:22,borderRadius:"50%",background:"#f5f7fc",flexShrink:0,border:"2px solid #e2e8f0"}}/>
+            <div style={{flex:1,borderTop:"2px dashed #e2e8f0"}}/>
+            <div style={{width:22,height:22,borderRadius:"50%",background:"#f5f7fc",flexShrink:0,border:"2px solid #e2e8f0"}}/>
+          </div>
+
+          {/* info grid */}
+          <div style={{padding:"20px 28px",display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:16}}>
+            {[
+              ["Penumpang",booking.search.pax+" Orang"],
+              ["Kursi",booking.seats.join(", ")],
+              ["Bagasi",bags],
+              ["Terminal","Terminal 3"],
+              ["Gate","C14"],
+              ["Check-In","2j sebelum"],
+              ["Boarding","45m sebelum"],
+              ["Status","✓ Terkonfirmasi"],
+            ].map(([l,v]) => (
+              <div key={l}>
+                <div style={{fontSize:9,fontWeight:700,letterSpacing:1.5,color:"#94a3b8",textTransform:"uppercase",marginBottom:4}}>{l}</div>
+                <div style={{fontSize:12,fontWeight:800,color:v.startsWith("✓")?"#10b981":N}}>{v}</div>
+              </div>
+            ))}
+          </div>
+
+          {/* footer */}
+          <div style={{background:"#f8fafc",padding:"14px 28px",display:"flex",alignItems:"center",justifyContent:"space-between",borderTop:"1px solid #e2e8f0",flexWrap:"wrap",gap:10}}>
+            <div style={{display:"flex",gap:2,alignItems:"flex-end"}}>
+              {[3,2,5,1,4,2,3,4,1,3,5,2,4,1,3,2,4,5,1,3,2,4,3,5,1].map((h,i) => (
+                <div key={i} style={{width:2.5,height:h*5,background:N,borderRadius:1}}/>
+              ))}
+              <span style={{marginLeft:6,fontSize:9,fontFamily:"monospace",color:"#94a3b8",alignSelf:"flex-end"}}>{code.current.replace("WA-","")}</span>
+            </div>
+            <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
+              <button onClick={() => window.print()} style={{padding:"8px 15px",border:"1.5px solid #e2e8f0",borderRadius:7,background:"white",color:N,fontSize:11,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>🖨 Cetak</button>
+              <button style={{padding:"8px 15px",border:"none",borderRadius:7,background:N,color:"white",fontSize:11,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>📥 Download PDF</button>
+            </div>
+          </div>
+        </div>
+
+        {/* payment info */}
+        <div style={{background:"white",borderRadius:14,padding:"18px 22px",marginTop:16,boxShadow:"0 2px 8px rgba(11,31,75,0.06)",display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:14}}>
+          {[["Total Dibayar",fmtRp(booking.total),"#10b981"],["Metode","Pembayaran Digital","#1e3a8a"],["Waktu",new Date().toLocaleTimeString("id-ID"),"#64748b"]].map(([l,v,c]) => (
+            <div key={l} style={{textAlign:"center"}}>
+              <div style={{fontSize:9,color:"#94a3b8",fontWeight:600,textTransform:"uppercase",letterSpacing:1,marginBottom:4}}>{l}</div>
+              <div style={{fontSize:14,fontWeight:900,color:c}}>{v}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* next steps */}
+        <div style={{marginTop:22}}>
+          <div style={{fontSize:15,fontWeight:800,color:N,marginBottom:12}}>Langkah Selanjutnya</div>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10}}>
+            {[["📱","Web Check-In","Buka 24j sebelum terbang"],["💺","Perbarui Kursi","Tukar posisi duduk"],["🏨","Pesan Hotel","Diskon di "+booking.search.to.name]].map(([e,n,d]) => (
+              <div key={n} style={{background:"white",borderRadius:12,padding:"16px 14px",boxShadow:"0 2px 8px rgba(11,31,75,0.06)",textAlign:"center",cursor:"pointer",border:"1.5px solid #e2e8f0"}}>
+                <div style={{fontSize:26,marginBottom:8}}>{e}</div>
+                <div style={{fontSize:12,fontWeight:800,color:N,marginBottom:4}}>{n}</div>
+                <div style={{fontSize:10,color:"#94a3b8"}}>{d}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div style={{textAlign:"center",marginTop:26}}>
+          <button onClick={() => window.location.reload()} style={{display:"inline-flex",alignItems:"center",gap:9,background:"linear-gradient(135deg,#0B1F4B,#1e3a8a)",color:"white",padding:"13px 32px",borderRadius:11,border:"none",fontSize:13,fontWeight:700,cursor:"pointer",letterSpacing:1,fontFamily:"inherit",boxShadow:"0 6px 22px rgba(11,31,75,0.25)"}}>
+            ✈ Pesan Penerbangan Lain
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── MAIN APP ──────────────────────────────────────────────────
+export default function App() {
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState(null);
+  const [flight, setFlight] = useState(null);
+  const [cls, setCls] = useState(null);
+  const [meals, setMeals] = useState([]);
+  const [seats, setSeats] = useState([]);
+
+  const go = (n) => { setPage(n); window.scrollTo({top:0,behavior:"smooth"}); };
+
+  const getBooking = () => {
+    if(!flight || !cls || !search) return null;
+    const mealTotal = meals.reduce((a,m) => a+(m ? m.price : 0), 0);
+    const base = (flight.price + cls.extra) * search.pax;
+    const subtotal = base + mealTotal;
+    const tax = Math.round(subtotal * 0.11);
+    return {search, flight, cls, meals, seats, mealTotal, subtotal, total: subtotal+tax};
+  };
+
+  const showStep = page >= 2 && page <= 6;
+  const stepMap = {2:2, 3:3, 4:4, 5:5, 6:6};
+
+  return (
+    <div style={{fontFamily:"'Montserrat',sans-serif",WebkitFontSmoothing:"antialiased"}}>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap');
+        *{box-sizing:border-box;margin:0;padding:0;}
+        input,select,button{font-family:'Montserrat',sans-serif;}
+        ::-webkit-scrollbar{width:5px;}
+        ::-webkit-scrollbar-track{background:#f1f5f9;}
+        ::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:3px;}
+      `}</style>
+
+      <Navbar/>
+      {showStep && <StepBar cur={stepMap[page] || page}/>}
+
+      {page===1 && <PageSearch onNext={s => { setSearch(s); go(2); }}/>}
+      {page===2 && search && <PageFlights search={search} onNext={f => { setFlight(f); go(3); }}/>}
+      {page===3 && flight && search && <PageClass flight={flight} search={search} onNext={c => { setCls(c); go(c.id==="ekonomi"?5:4); }}/>}
+      {page===4 && cls && search && <PageMeal search={search} cls={cls} onNext={m => { setMeals(m); go(5); }}/>}
+      {page===5 && search && <PageSeats search={search} onNext={s => { setSeats(s); go(6); }}/>}
+      {page===6 && getBooking() && <PagePayment booking={getBooking()} onNext={() => go(7)}/>}
+      {page===7 && <PageLoading onDone={() => go(8)}/>}
+      {page===8 && getBooking() && <PageSuccess booking={getBooking()}/>}
+    </div>
+  );
+}
